@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head><title>StreamLib</title></head>
+<body>
+<div id="StreamLibPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select">
+  <div data-role="content">
+    <div class="content-primary">
+      <h1>StreamLib</h1>
+      <p>In StreamLib, open Profile, Connections, Jellyfin. It shows a code. Choose who you are on this server and fill in the code.</p>
+      <form id="StreamLibForm">
+        <div class="selectContainer">
+          <select is="emby-select" id="StreamLibUser" label="Who are you here?" required></select>
+        </div>
+        <div class="inputContainer">
+          <input is="emby-input" type="text" id="StreamLibCode" label="Code from StreamLib" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required />
+        </div>
+        <button is="emby-button" type="submit" class="raised button-submit block"><span>Link</span></button>
+      </form>
+      <p id="StreamLibAnswer" role="status"></p>
+      <h2>Linked</h2>
+      <div id="StreamLibLinks"></div>
+    </div>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      var page = document.querySelector('#StreamLibPage');
+      var user = page.querySelector('#StreamLibUser');
+      var code = page.querySelector('#StreamLibCode');
+      var links = page.querySelector('#StreamLibLinks');
+      var said = page.querySelector('#StreamLibAnswer');
+      var path = function (rest) { return ApiClient.getUrl('StreamLib/Links' + (rest || '')); };
+
+      function line(person) {
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:1em';
+        var name = document.createElement('p');
+        name.style.flex = '1';
+        name.textContent = person.Name + (person.State === 'ended' ? ', ended in StreamLib' : '');
+        var end = document.createElement('button');
+        end.type = 'button';
+        end.className = 'raised emby-button';
+        end.textContent = person.State === 'ended' ? 'Remove' : 'Unlink';
+        end.setAttribute('aria-label', end.textContent + ' ' + person.Name);
+        end.addEventListener('click', function () {
+          end.disabled = true;
+          ApiClient.ajax({ type: 'DELETE', url: path('/' + person.Id) }).then(show, function () {
+            end.disabled = false;
+            said.textContent = 'That did not work. Try again in a moment.';
+          });
+        });
+        row.append(name, end);
+        return row;
+      }
+
+      function show() {
+        return ApiClient.getJSON(path()).then(function (people) {
+          var chosen = user.value || ApiClient.getCurrentUserId();
+          user.replaceChildren.apply(user, people.map(function (person) { return new Option(person.Name, person.Id); }));
+          user.value = people.some(function (person) { return person.Id === chosen; }) ? chosen : (people[0] || {}).Id;
+          var linked = people.filter(function (person) { return person.State !== 'none'; });
+          links.replaceChildren.apply(links, linked.map(line));
+          if (linked.length === 0) links.textContent = 'Nobody yet.';
+        }, function () {
+          said.textContent = 'The people on this server could not be read. Reload the page.';
+        });
+      }
+
+      page.querySelector('#StreamLibForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        said.textContent = 'Linking…';
+        ApiClient.ajax({ type: 'POST', url: path(), dataType: 'json', contentType: 'application/json', data: JSON.stringify({ UserId: user.value, Code: code.value }) }).then(function (answer) {
+          var error = answer.error || answer.Error;
+          said.textContent = error || 'Linked. Go back to StreamLib to choose what stays in step.';
+          if (!error) code.value = '';
+          return show();
+        }, function () {
+          said.textContent = 'That did not work. Try again in a moment.';
+        });
+      });
+      page.addEventListener('pageshow', show);
+    })();
+  </script>
+</div>
+</body>
+</html>

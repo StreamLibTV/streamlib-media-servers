@@ -1,0 +1,32 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#32000"
+msgid "Code from StreamLib: Profile, Connections, Kodi"
+msgstr ""
+
+msgctxt "#32001"
+msgid "Linked. Play something here and it shows up in StreamLib."
+msgstr ""
+
+msgctxt "#32002"
+msgid "This Kodi is linked to StreamLib."
+msgstr ""
+
+msgctxt "#32003"
+msgid "End the link"
+msgstr ""
+
+msgctxt "#32004"
+msgid "The link has ended. What you watched stays in StreamLib and in Kodi."
+msgstr ""
+
+msgctxt "#32005"
+msgid "StreamLib could not be reached. Check whether this device is online and try again."
+msgstr ""
+
+msgctxt "#32006"
+msgid "Address of StreamLib"
+msgstr ""

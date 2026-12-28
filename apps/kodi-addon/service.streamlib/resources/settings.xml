@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<settings version="1">
+  <section id="service.streamlib">
+    <category id="general" label="32006">
+      <group id="1">
+        <setting id="address" type="string" label="32006">
+          <level>4</level>
+          <default>https://streamlib.tv</default>
+          <visible>false</visible>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

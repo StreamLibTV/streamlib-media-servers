@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StreamLib Helper</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f3,#111113);--card:light-dark(#fff,#1c1c1f);--well:light-dark(#efedea,#29292d);--text:light-dark(#18181b,#f4f4f5);--soft:light-dark(#5c5b60,#a9a8b0);--go:light-dark(#4338ca,#a5b4fc);--ongo:light-dark(#fff,#15152b);--bad:light-dark(#b42318,#fda29b);--line:light-dark(#8f8d94,#77767f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:30rem;margin:0 auto;padding:clamp(1.5rem,8vh,5rem) 1.25rem 4rem}
+h1{font-size:1.75rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 .5rem}
+h2{font-size:1.1rem;margin:0}
+p{margin:0;color:var(--soft);font-weight:400}
+[hidden]{display:none!important}
+section{background:var(--card);border-radius:1.25rem;padding:1.1rem;margin-top:1rem;display:grid;gap:.9rem}
+.head{display:flex;gap:.75rem;align-items:center;cursor:pointer}
+.head span{flex:1}
+label{display:grid;gap:.35rem;font-weight:600}
+input,select{font:inherit;color:inherit;width:100%;min-height:3rem;padding:.5rem .8rem;border:1px solid var(--line);border-radius:.8rem;background:var(--bg)}
+input[type=checkbox]{width:1.35rem;min-height:1.35rem;height:1.35rem;accent-color:var(--go)}
+#code{font:700 1.7rem/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase;min-height:4.25rem}
+button{font:600 1rem/1.2 inherit;font-family:inherit;font-weight:600;font-size:1rem;min-height:3.25rem;width:100%;border:0;border-radius:99px;background:var(--go);color:var(--ongo);cursor:pointer;margin-top:1rem}
+button.soft{background:var(--well);color:var(--text);margin:0}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.bad{color:var(--bad);margin-top:1rem}
+.bad:empty{display:none}
+</style>
+<main>
+<h1 id="title" tabindex="-1">One moment</h1>
+<p id="lead"></p>
+<form id="form" hidden>
+<section id="codes"><label for="code">The code in StreamLib</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-EFGH"></section>
+<div id="apps"></div>
+<p class="bad" id="bad" role="alert"></p>
+<button id="go">Connect to StreamLib</button>
+</form>
+</main>
+<template id="app">
+<section>
+<label class="head"><input type="checkbox" class="use"><span><h2></h2><p class="says"></p></span></label>
+<div class="hand" hidden style="display:grid;gap:.9rem">
+<label>Address<input class="url" inputmode="url" autocomplete="off" spellcheck="false"></label>
+<label>Key<input class="key" type="password" autocomplete="off" spellcheck="false"></label>
+<p class="where"></p>
+<button type="button" class="soft look">Find it there</button>
+</div>
+<div class="picks" hidden style="display:grid;gap:.9rem">
+<label>Save new titles in<select class="folder"></select></label>
+<label>Quality<select class="quality"></select></label>
+</div>
+</section>
+</template>
+<script>
+const $ = (id) => document.getElementById(id);
+const APPS = { shows: ['Sonarr', 'series', 8989], films: ['Radarr', 'films', 7878] };
+const parts = {};
+let linked = false;
+const send = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+const wish = (kind) => {
+  const { root } = parts[kind], value = (name) => root.querySelector(name).value;
+  return { use: root.querySelector('.use').checked, url: value('.url'), key: value('.key'), folder: value('.folder'), quality: Number(value('.quality')) };
+};
+function fill(kind, found) {
+  const [name, what] = APPS[kind], { root } = parts[kind], on = found.state === 'on';
+  parts[kind].on = on;
+  const says = { on: `For ${what}. Found, the key stays on this computer.`, off: `For ${what}. Not found on this computer.`, away: `For ${what}. It does not answer. Is it running?`, key: `For ${what}. It does not take this key.` };
+  root.querySelector('.says').textContent = on && !found.folders.length ? `${name} has no folder yet. Add one there under Settings, Media Management.` : says[found.state];
+  if (found.url) root.querySelector('.url').value = found.url;
+  const options = (select, list, now) => select.replaceChildren(...list.map(([value, text]) => new Option(text, value, false, value === now)));
+  options(root.querySelector('.folder'), found.folders.map((path) => [path, path]), found.folder);
+  options(root.querySelector('.quality'), found.qualities.map(({ id, name }) => [id, name]), found.quality);
+  show(kind);
+}
+function show(kind) {
+  const { root, on } = parts[kind], use = root.querySelector('.use').checked;
+  root.querySelector('.hand').hidden = !use || on;
+  root.querySelector('.picks').hidden = !use || !on;
+}
+for (const [kind, [name, , port]] of Object.entries(APPS)) {
+  const root = $('app').content.cloneNode(true).firstElementChild;
+  parts[kind] = { root, on: false };
+  root.querySelector('h2').textContent = name;
+  root.querySelector('.where').textContent = `You find the key in ${name}, under Settings, General.`;
+  root.querySelector('.url').value = `http://localhost:${port}`;
+  root.querySelector('.use').addEventListener('change', () => show(kind));
+  root.querySelector('.look').addEventListener('click', async (event) => {
+    const button = event.target;
+    button.disabled = true;
+    $('bad').textContent = '';
+    try {
+      const { found, error } = await send('/look', { kind, ...wish(kind) });
+      if (found) fill(kind, found); else $('bad').textContent = error;
+    } catch { $('bad').textContent = 'The helper does not answer. Paste the line in Terminal once more.'; }
+    button.disabled = false;
+  });
+  $('apps').append(root);
+}
+function head(title, lead) { $('title').textContent = title; $('lead').textContent = lead; document.title = `${title} · StreamLib Helper`; }
+async function start() {
+  const state = await (await fetch('/state')).json();
+  linked = state.linked;
+  for (const kind in APPS) {
+    parts[kind].root.querySelector('.use').checked = linked ? state[kind].folder !== '' : state[kind].state !== 'off';
+    fill(kind, state[kind]);
+  }
+  $('codes').hidden = linked;
+  $('go').textContent = linked ? 'Save' : 'Connect to StreamLib';
+  if (linked) head('Connected to StreamLib', `${state.name} passes on what you ask for. You can close this page. To stop it, press Disconnect in StreamLib, under Connections.`);
+  else head('Connect this computer', 'Type the code StreamLib shows, and choose where new titles go.');
+  $('form').hidden = false;
+  if (!linked) $('code').focus();
+}
+$('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('go').disabled = true;
+  $('bad').textContent = '';
+  const was = linked;
+  try {
+    const { error } = await send('/save', { code: $('code').value, shows: wish('shows'), films: wish('films') });
+    if (error) $('bad').textContent = error;
+    else { await start(); if (was) $('lead').textContent = 'Saved. You can close this page.'; $('title').focus(); scrollTo(0, 0); }
+  } catch { $('bad').textContent = 'The helper does not answer. Paste the line in Terminal once more.'; }
+  $('go').disabled = false;
+});
+start().catch(() => head('The helper does not answer', 'Paste the line in Terminal once more.'));
+</script>
+</html>

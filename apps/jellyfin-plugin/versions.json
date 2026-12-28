@@ -1,0 +1,9 @@
+[
+  {
+    "version": "1.1.0.0",
+    "changelog": "Goes on where you stopped on another player, and tells StreamLib about a new film or episode right away.",
+    "targetAbi": "12.0.0.0",
+    "checksum": "43b50c136ce84d87f0d273b8e419b45b",
+    "timestamp": "2026-12-28T06:05:45Z"
+  }
+]
